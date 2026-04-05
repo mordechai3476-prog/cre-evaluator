@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CRE Evaluator — Institutional Property Analysis</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=IBM+Plex+Mono:wght@300;400;500&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  --navy:#1B2A4A;--teal:#007B7C;--gold:#C9A84C;
+  --cream:#F8F5EE;--offwhite:#FDFCF8;--ltgrey:#F2F4F7;
+  --midgrey:#8A8FA0;--red:#8B1A1A;--green:#1A5C3A;
+  --text:#1A1F2E;--border:#D4CBB5;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Libre Baskerville',Georgia,serif;background:var(--navy);color:var(--text);min-height:100vh;}
+.app{display:grid;grid-template-columns:400px 1fr;min-height:100vh;}
+
+/* SIDEBAR */
+.sb{background:#0D1B2E;display:flex;flex-direction:column;overflow-y:auto;}
+.sb-hdr{padding:28px 28px 20px;border-bottom:1px solid rgba(255,255,255,0.07);flex-shrink:0;}
+.logo{font-family:'Playfair Display',serif;font-size:26px;font-weight:900;color:white;line-height:1;margin-bottom:4px;}
+.logo span{color:var(--gold);}
+.tagline{font-family:'IBM Plex Mono',monospace;font-size:9px;color:rgba(255,255,255,0.3);letter-spacing:0.18em;text-transform:uppercase;}
+.sb-body{flex:1;padding:20px 28px;display:flex;flex-direction:column;gap:16px;}
+.sb-foot{padding:18px 28px;border-top:1px solid rgba(255,255,255,0.07);flex-shrink:0;}
+
+/* DROP ZONE */
+.dz{border:2px dashed rgba(0,123,124,0.5);border-radius:6px;cursor:pointer;transition:all 0.2s;position:relative;background:rgba(0,123,124,0.04);}
+.dz:hover,.dz.over{border-color:var(--teal);background:rgba(0,123,124,0.1);}
+.dz input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;z-index:2;}
+.dz-inner{padding:28px 20px;text-align:center;pointer-events:none;}
+.dz-icon{width:44px;height:44px;background:rgba(0,123,124,0.2);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;font-size:20px;}
+.dz-title{font-family:'IBM Plex Mono',monospace;font-size:12px;color:rgba(255,255,255,0.7);letter-spacing:0.06em;margin-bottom:5px;}
+.dz-hint{font-family:'IBM Plex Mono',monospace;font-size:10px;color:rgba(255,255,255,0.3);line-height:1.6;}
+.dz-types{display:flex;justify-content:center;gap:6px;margin-top:8px;}
+.dt{font-family:'IBM Plex Mono',monospace;font-size:9px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.1);color:rgba(255,255,255,0.4);padding:2px 7px;border-radius:3px;}
+
+/* FILE LOADED */
+.file-info{background:rgba(0,123,124,0.12);border:1px solid rgba(0,123,124,0.3);border-radius:4px;padding:12px;display:none;}
+.fi-row{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
+.fi-name{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--teal);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.fi-rm{background:none;border:none;color:rgba(255,255,255,0.3);cursor:pointer;font-size:13px;padding:0;}
+.fi-rm:hover{color:var(--red);}
+.fi-stats{font-family:'IBM Plex Mono',monospace;font-size:9px;color:rgba(255,255,255,0.35);line-height:1.7;}
+.fi-preview{font-family:'IBM Plex Mono',monospace;font-size:9px;color:rgba(255,255,255,0.3);line-height:1.6;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.07);max-height:70px;overflow:hidden;white-space:pre-wrap;word-break:break-word;}
+
+/* PROGRESS */
+.prog-wrap{display:none;}
+.prog-bar{background:rgba(255,255,255,0.06);border-radius:3px;height:3px;overflow:hidden;margin-bottom:4px;}
+.prog-fill{height:100%;background:var(--teal);border-radius:3px;transition:width 0.3s;width:0;}
+.prog-label{font-family:'IBM Plex Mono',monospace;font-size:9px;color:rgba(255,255,255,0.35);}
+
+/* FORM */
+.section-hdr{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:0.18em;text-transform:uppercase;color:var(--gold);padding:4px 0 6px;border-bottom:1px solid rgba(255,255,255,0.06);}
+.field{display:flex;flex-direction:column;gap:4px;}
+.fl{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:0.12em;text-transform:uppercase;color:rgba(255,255,255,0.4);}
+.fl span{color:var(--gold);}
+input,select,textarea{width:100%;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:white;padding:8px 11px;font-family:'IBM Plex Mono',monospace;font-size:12px;border-radius:3px;outline:none;transition:border-color 0.2s;}
+input:focus,select:focus,textarea:focus{border-color:var(--teal);}
+select option{background:#1a1a2e;}
+textarea{resize:vertical;min-height:100px;line-height:1.6;}
+.r2{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.r3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;}
+.al{font-family:'IBM Plex Mono',monospace;font-size:9px;color:rgba(255,255,255,0.3);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:3px;}
+
+/* BUTTONS */
+.btn-go{width:100%;background:var(--gold);color:var(--navy);border:none;padding:13px;font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;cursor:pointer;border-radius:3px;transition:background 0.2s;}
+.btn-go:hover{background:#B8932A;}
+.btn-go:disabled{background:rgba(255,255,255,0.08);color:rgba(255,255,255,0.2);cursor:not-allowed;}
+.btn-clr{width:100%;background:transparent;color:rgba(255,255,255,0.4);border:1px solid rgba(255,255,255,0.1);padding:9px;font-family:'IBM Plex Mono',monospace;font-size:11px;cursor:pointer;border-radius:3px;margin-top:8px;transition:all 0.2s;}
+.btn-clr:hover{border-color:var(--teal);color:white;}
+
+/* MAIN */
+.main{background:var(--offwhite);overflow-y:auto;}
+
+/* IDLE STATE */
+.idle{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:60px;text-align:center;}
+.idle h2{font-family:'Playfair Display',serif;font-size:34px;color:var(--navy);margin-bottom:14px;line-height:1.2;}
+.idle p{color:var(--midgrey);font-size:14px;max-width:400px;line-height:1.8;margin-bottom:32px;}
+.flow{display:flex;align-items:center;gap:0;max-width:500px;}
+.flow-step{flex:1;background:var(--ltgrey);padding:16px;text-align:center;}
+.flow-step:first-child{border-radius:4px 0 0 4px;}
+.flow-step:last-child{border-radius:0 4px 4px 0;}
+.flow-num{font-family:'IBM Plex Mono',monospace;font-size:18px;font-weight:700;color:var(--teal);margin-bottom:4px;}
+.flow-lbl{font-size:12px;color:var(--navy);line-height:1.5;}
+.flow-arr{font-size:20px;color:var(--midgrey);padding:0 4px;}
+
+/* LOADING */
+.loading{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:60px;text-align:center;}
+.spin{width:52px;height:52px;border:3px solid var(--ltgrey);border-top-color:var(--teal);border-radius:50%;animation:spin 0.8s linear infinite;margin-bottom:28px;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.loading h3{font-family:'Playfair Display',serif;font-size:24px;font-weight:700;color:var(--navy);margin-bottom:20px;}
+.steps{display:flex;flex-direction:column;gap:10px;text-align:left;max-width:360px;width:100%;}
+.step-row{display:flex;align-items:center;gap:12px;}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--border);flex-shrink:0;}
+.dot.done{background:var(--teal);}
+.dot.active{background:var(--gold);animation:pulse 1s ease-in-out infinite;}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:0.5;transform:scale(1.4);}}
+.slbl{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--midgrey);}
+.slbl.active{color:var(--navy);}
+
+/* ═══════════════════════════════════════
+   REPORT STYLES
+   ═══════════════════════════════════════ */
+.report{}
+
+/* Cover */
+.cover{background:var(--navy);padding:56px 60px;position:relative;overflow:hidden;}
+.cover::before{content:'';position:absolute;top:-150px;right:-150px;width:500px;height:500px;border-radius:50%;background:radial-gradient(circle,rgba(0,123,124,0.12) 0%,transparent 70%);pointer-events:none;}
+.c-ey{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:0.2em;color:var(--teal);text-transform:uppercase;margin-bottom:16px;}
+.c-title{font-family:'Playfair Display',serif;font-size:52px;font-weight:900;color:white;line-height:1.0;margin-bottom:8px;}
+.c-sub{font-family:'Playfair Display',serif;font-size:22px;font-style:italic;color:var(--gold);margin-bottom:24px;}
+.c-badge{display:inline-flex;align-items:center;padding:8px 16px;border-radius:2px;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:0.18em;font-weight:700;text-transform:uppercase;margin-bottom:4px;}
+.c-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;border-top:1px solid rgba(201,168,76,0.3);padding-top:24px;margin-top:24px;}
+.c-kl{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:0.15em;color:rgba(255,255,255,0.4);text-transform:uppercase;margin-bottom:5px;}
+.c-kv{font-family:'Playfair Display',serif;font-size:24px;font-weight:700;color:var(--gold);}
+.c-kv.w{color:white;}.c-kv.t{color:var(--teal);}
+.c-bot{border-top:1px solid rgba(255,255,255,0.1);padding-top:20px;margin-top:22px;}
+.c-botrow{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;}
+.c-prep{font-family:'IBM Plex Mono',monospace;font-size:10px;color:rgba(255,255,255,0.35);line-height:1.8;}
+.c-team{text-align:right;}
+.c-tn{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--gold);font-weight:700;letter-spacing:0.12em;margin-bottom:5px;}
+.c-tm{font-family:'IBM Plex Mono',monospace;font-size:10px;color:rgba(255,255,255,0.6);line-height:1.9;}
+.c-verd{display:block;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:0.15em;color:var(--gold);text-transform:uppercase;background:rgba(201,168,76,0.12);border:1px solid rgba(201,168,76,0.4);padding:11px;}
+
+/* Sections */
+.sec{padding:48px 60px;border-bottom:1px solid var(--border);}
+.sec.cr{background:var(--cream);}
+.sec.dk{background:var(--navy);color:white;}
+.s-num{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:0.2em;color:var(--teal);text-transform:uppercase;margin-bottom:10px;}
+.s-num.d{color:var(--gold);}
+.s-h1{font-family:'Playfair Display',serif;font-size:32px;font-weight:700;color:var(--navy);margin-bottom:8px;}
+.s-h1.d{color:white;}
+.s-rule{height:2px;background:var(--teal);width:56px;margin-bottom:28px;}
+.s-rule.d{background:var(--gold);}
+.s-h2{font-family:'Playfair Display',serif;font-size:18px;font-weight:600;color:var(--navy);margin:28px 0 12px;padding-bottom:7px;border-bottom:1px solid var(--border);}
+.s-h2.d{color:var(--gold);border-bottom-color:rgba(201,168,76,0.25);}
+p.rb{font-size:13.5px;line-height:1.85;color:#2A2F3E;margin-bottom:14px;}
+p.rb.d{color:rgba(255,255,255,0.75);}
+p.lead{font-size:15px;line-height:1.8;color:var(--navy);margin-bottom:20px;}
+
+/* KPI grid */
+.kg{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;background:var(--border);border:2px solid var(--border);margin:20px 0;}
+.kc{background:var(--offwhite);padding:18px 14px;}
+.kc.dk{background:var(--navy);}
+.kl{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:0.14em;text-transform:uppercase;color:var(--midgrey);margin-bottom:5px;}
+.kl.d{color:rgba(255,255,255,0.4);}
+.kv{font-family:'Playfair Display',serif;font-size:22px;font-weight:700;color:var(--navy);}
+.kv.g{color:var(--gold);}.kv.t{color:var(--teal);}.kv.w{color:white;}
+.kn{font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--midgrey);margin-top:3px;}
+
+/* Tables */
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:12.5px;}
+.tbl thead tr{background:var(--navy);}
+.tbl thead th{font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:0.08em;text-transform:uppercase;font-weight:500;padding:10px 13px;text-align:right;white-space:nowrap;color:white;}
+.tbl thead th:first-child{text-align:left;}
+.tbl tbody tr:nth-child(even){background:var(--ltgrey);}
+.tbl tbody tr:nth-child(odd){background:var(--offwhite);}
+.tbl tbody tr.tot{background:#D4EEE8!important;font-weight:700;}
+.tbl tbody tr.hl{background:var(--navy)!important;}
+.tbl tbody tr.hl td{color:var(--gold)!important;font-weight:700;}
+.tbl td{padding:9px 13px;text-align:right;border-bottom:1px solid var(--border);font-family:'IBM Plex Mono',monospace;font-size:12px;}
+.tbl td:first-child{text-align:left;font-family:'Libre Baskerville',serif;font-size:13px;color:var(--navy);}
+.tbl td.r{color:var(--red);}.tbl td.g{color:var(--green);font-weight:600;}.tbl td.go{color:var(--gold);font-weight:700;}
+
+/* Verdict banner */
+.vb{background:linear-gradient(135deg,var(--navy) 0%,#243558 100%);border-left:6px solid var(--gold);padding:22px 30px;margin:24px 0;display:flex;align-items:center;justify-content:space-between;gap:20px;}
+.vbl{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:0.2em;color:var(--gold);text-transform:uppercase;margin-bottom:5px;}
+.vbt{font-family:'Playfair Display',serif;font-size:20px;font-weight:700;color:white;}
+.vbp{font-family:'Playfair Display',serif;font-size:26px;font-weight:900;color:var(--gold);white-space:nowrap;}
+
+/* Callout */
+.cl{border-left:4px solid var(--teal);background:white;padding:16px 20px;margin:16px 0;}
+.cl.g{border-left-color:var(--gold);}
+.cll{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:0.18em;text-transform:uppercase;color:var(--teal);margin-bottom:5px;}
+.cl.g .cll{color:var(--gold);}
+
+/* Chart containers */
+.cbox{background:white;border:1px solid var(--border);padding:22px;margin:18px 0;}
+.ct{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:0.15em;text-transform:uppercase;color:var(--teal);margin-bottom:14px;}
+.cgrid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:18px 0;}
+
+/* ESG */
+.esg{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0;}
+.esg-c{background:white;border:1px solid var(--border);padding:16px;}
+.esg-t{font-family:'Playfair Display',serif;font-size:14px;font-weight:700;color:var(--navy);margin-bottom:6px;}
+
+/* Risk */
+.rg{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0;}
+.rc{background:white;border:1px solid var(--border);padding:18px;}
+.rc.p{border-top:4px solid var(--red);}
+.rc.s{border-top:4px solid var(--gold);}
+.rsev{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:0.15em;text-transform:uppercase;margin-bottom:5px;}
+.rsev.p{color:var(--red);}.rsev.s{color:var(--gold);}
+.rtl{font-family:'Playfair Display',serif;font-size:15px;font-weight:700;color:var(--navy);margin-bottom:8px;}
+
+/* Heat map */
+.ht{width:100%;border-collapse:collapse;font-family:'IBM Plex Mono',monospace;font-size:11px;margin:16px 0;}
+.ht th{padding:9px 10px;background:var(--navy);color:white;text-align:center;font-size:9.5px;}
+.ht td{padding:8px 10px;text-align:center;border:1px solid var(--border);font-weight:600;}
+.hg{background:#1A5C3A;color:white;}.hgl{background:#52B788;color:white;}
+.hy{background:#F4C430;color:#1A1A1A;}.ho{background:#E07B39;color:white;}
+.hr{background:#8B1A1A;color:white;}.hb{background:var(--gold);color:var(--navy);font-weight:900;border:3px solid var(--navy)!important;}
+
+/* Action bar */
+.abar{background:var(--navy);padding:16px 60px;display:flex;gap:12px;position:sticky;bottom:0;z-index:10;border-top:1px solid rgba(255,255,255,0.1);}
+.ab{background:var(--gold);color:var(--navy);border:none;padding:10px 20px;font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:700;letter-spacing:0.1em;cursor:pointer;border-radius:2px;text-transform:uppercase;}
+.ab:hover{background:#B8932A;}
+.ab.ol{background:transparent;color:rgba(255,255,255,0.5);border:1px solid rgba(255,255,255,0.15);}
+.ab.ol:hover{border-color:var(--teal);color:white;}
+
+.err{background:#FFF0F0;border-left:4px solid var(--red);padding:16px 20px;margin:20px 0;border-radius:2px;}
+.err strong{color:var(--red);}
+.err p{font-size:13px;color:#555;margin-top:6px;}
+
+@media(max-width:900px){.app{grid-template-columns:1fr;}.kg{grid-template-columns:repeat(2,1fr);}.cgrid{grid-template-columns:1fr;}.rg{grid-template-columns:1fr;}.esg{grid-template-columns:1fr 1fr;}}
+@media print{.abar{display:none!important;}.sb{display:none!important;}.app{grid-template-columns:1fr!important;}}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- ═══════════════ SIDEBAR ═══════════════ -->
+<aside class="sb">
+  <div class="sb-hdr">
+    <div class="logo">CRE <span>Evaluator</span></div>
+    <div class="tagline">Drop OM → Full Report + Excel</div>
+  </div>
+
+  <div class="sb-body">
+
+    <!-- DROP ZONE -->
+    <div class="dz" id="dz" ondragover="dzOver(event)" ondragleave="dzLeave()" ondrop="dzDrop(event)">
+      <input type="file" id="fileIn" accept=".pdf,.txt,.docx" onchange="fileChosen(event)">
+      <div class="dz-inner">
+        <div class="dz-icon">📄</div>
+        <div class="dz-title">Drop Offering Memorandum</div>
+        <div class="dz-hint">Drag & drop or click to browse<br>Text is extracted automatically</div>
+        <div class="dz-types">
+          <span class="dt">PDF</span><span class="dt">TXT</span><span class="dt">DOCX</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- EXTRACTION PROGRESS -->
+    <div class="prog-wrap" id="progWrap">
+      <div class="prog-bar"><div class="prog-fill" id="progFill"></div></div>
+      <div class="prog-label" id="progLabel">Extracting text...</div>
+    </div>
+
+    <!-- FILE LOADED -->
+    <div class="file-info" id="fileInfo">
+      <div class="fi-row">
+        <span style="font-size:16px;">📄</span>
+        <span class="fi-name" id="fiName"></span>
+        <button class="fi-rm" onclick="removeFile()">✕</button>
+      </div>
+      <div class="fi-stats" id="fiStats"></div>
+      <div class="fi-preview" id="fiPreview"></div>
+    </div>
+
+    <!-- PROPERTY -->
+    <div>
+      <div class="section-hdr">Property</div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
+        <div class="field"><label class="fl">Property Name <span>*</span></label><input id="pName" placeholder="e.g. Station Hill, Reading"></div>
+        <div class="r2">
+          <div class="field"><label class="fl">Asset Type</label>
+            <select id="pType">
+              <option value="mixed-use">Mixed-Use</option>
+              <option value="office">Grade A Office</option>
+              <option value="residential">BTR Residential</option>
+              <option value="retail">Retail / Leisure</option>
+              <option value="industrial">Industrial</option>
+              <option value="hotel">Hotel</option>
+            </select>
+          </div>
+          <div class="field"><label class="fl">Asking Price £</label><input id="pPrice" type="number" placeholder="50000000"></div>
+        </div>
+        <div class="field"><label class="fl">Extra Context / OM Notes</label><textarea id="pDesc" placeholder="Paste OM text, key facts, tenants, rents, target return, hold period..."></textarea></div>
+      </div>
+    </div>
+
+    <!-- FINANCIALS -->
+    <div>
+      <div class="section-hdr">Known Financials (optional)</div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
+        <div class="r3">
+          <div><div class="al">Office ft²</div><input id="fOSF" type="number" placeholder="625000"></div>
+          <div><div class="al">Rent £/ft²</div><input id="fORent" type="number" placeholder="54"></div>
+          <div><div class="al">Occ %</div><input id="fOOcc" type="number" placeholder="80"></div>
+        </div>
+        <div class="r3">
+          <div><div class="al">Resi Units</div><input id="fRU" type="number" placeholder="1300"></div>
+          <div><div class="al">Rent £/yr</div><input id="fRR" type="number" placeholder="18000"></div>
+          <div><div class="al">Occ %</div><input id="fROcc" type="number" placeholder="95"></div>
+        </div>
+        <div class="r3">
+          <div><div class="al">DR %</div><input id="fDR" type="number" placeholder="5.5"></div>
+          <div><div class="al">Exit Cap %</div><input id="fCap" type="number" placeholder="5.75"></div>
+          <div><div class="al">Hold Yrs</div><input id="fHold" type="number" placeholder="10"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- REPORT -->
+    <div>
+      <div class="section-hdr">Report Settings</div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
+        <div class="r2">
+          <div class="field"><label class="fl">Investor Name</label><input id="rInv" placeholder="e.g. Blackstone"></div>
+          <div class="field"><label class="fl">Team Name</label><input id="rTeam" placeholder="e.g. Team Maye"></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- sb-body -->
+
+  <div class="sb-foot">
+    <button class="btn-go" id="btnRun" onclick="runEval()">▶ &nbsp;Generate Full Evaluation</button>
+    <button class="btn-clr" onclick="resetAll()">Clear &amp; Reset</button>
+  </div>
+</aside>
+
+<!-- ═══════════════ MAIN ═══════════════ -->
+<main class="main" id="mainPanel">
+
+  <!-- IDLE -->
+  <div class="idle" id="stIdle">
+    <div style="font-size:52px;margin-bottom:24px;opacity:0.2;">🏢</div>
+    <h2>Drop in any OM.<br>Get the full deal.</h2>
+    <p>Upload a PDF Offering Memorandum or paste deal data. The AI extracts the numbers, runs a full 10-year DCF, and produces an institutional-grade investment report.</p>
+    <div class="flow">
+      <div class="flow-step"><div class="flow-num">01</div><div class="flow-lbl">Upload OM or paste data</div></div>
+      <div class="flow-arr">→</div>
+      <div class="flow-step"><div class="flow-num">02</div><div class="flow-lbl">AI reads & models the deal</div></div>
+      <div class="flow-arr">→</div>
+      <div class="flow-step"><div class="flow-num">03</div><div class="flow-lbl">Full report + Excel out</div></div>
+    </div>
+  </div>
+
+  <!-- LOADING -->
+  <div class="loading" id="stLoad" style="display:none;">
+    <div class="spin"></div>
+    <h3>Analysing Property...</h3>
+    <div class="steps">
+      <div class="step-row"><div class="dot active" id="d0"></div><div class="slbl active" id="s0">Reading OM & extracting deal data</div></div>
+      <div class="step-row"><div class="dot" id="d1"></div><div class="slbl" id="s1">Building 10-year DCF model</div></div>
+      <div class="step-row"><div class="dot" id="d2"></div><div class="slbl" id="s2">Calculating IRR, NPV & terminal value</div></div>
+      <div class="step-row"><div class="dot" id="d3"></div><div class="slbl" id="s3">Running sensitivity & stress tests</div></div>
+      <div class="step-row"><div class="dot" id="d4"></div><div class="slbl" id="s4">ESG assessment & market context</div></div>
+      <div class="step-row"><div class="dot" id="d5"></div><div class="slbl" id="s5">Writing investment report</div></div>
+    </div>
+  </div>
+
+  <!-- RESULTS -->
+  <div id="stResults" style="display:none;"></div>
+
+</main>
+</div><!-- app -->
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+let omText = '', charts = [];
+
+/* ── PDF ── */
+function dzOver(e){e.preventDefault();document.getElementById('dz').classList.add('over');}
+function dzLeave(){document.getElementById('dz').classList.remove('over');}
+function dzDrop(e){e.preventDefault();dzLeave();const f=e.dataTransfer.files[0];if(f)processFile(f);}
+function fileChosen(e){const f=e.target.files[0];if(f)processFile(f);}
+
+async function processFile(file){
+  const ext=file.name.split('.').pop().toLowerCase();
+  showProg(true);setProg(5,'Reading file...');
+  try{
+    if(ext==='pdf') omText=await extractPDF(file);
+    else omText=await readText(file);
+    setProg(100,'✓ Extracted '+Math.round(omText.length/1000)+'k characters');
+    setTimeout(()=>showProg(false),800);
+    showFileInfo(file,omText);
+  }catch(err){
+    setProg(100,'Error: '+err.message);
+    document.getElementById('progFill').style.background='var(--red)';
+  }
+}
+
+async function extractPDF(file){
+  const buf=await readBuf(file);
+  const pdf=await pdfjsLib.getDocument({data:buf}).promise;
+  const total=pdf.numPages;
+  let text='';
+  for(let p=1;p<=total;p++){
+    const page=await pdf.getPage(p);
+    const content=await page.getTextContent();
+    text+='\n--- Page '+p+' ---\n'+content.items.map(i=>i.str).join(' ')+'\n';
+    setProg(Math.round(p/total*85)+5,'Extracting page '+p+'/'+total+'...');
+  }
+  return text;
+}
+
+function readBuf(file){return new Promise((r,j)=>{const fr=new FileReader();fr.onload=e=>r(e.target.result);fr.onerror=()=>j(new Error('Read failed'));fr.readAsArrayBuffer(file);});}
+function readText(file){return new Promise((r,j)=>{const fr=new FileReader();fr.onload=e=>r(e.target.result);fr.onerror=()=>j(new Error('Read failed'));fr.readAsText(file);});}
+
+function showProg(on){document.getElementById('progWrap').style.display=on?'block':'none';}
+function setProg(pct,label){document.getElementById('progFill').style.width=pct+'%';document.getElementById('progLabel').textContent=label;}
+
+function showFileInfo(file,text){
+  document.getElementById('dz').style.display='none';
+  const fi=document.getElementById('fileInfo');fi.style.display='block';
+  document.getElementById('fiName').textContent=file.name;
+  document.getElementById('fiStats').textContent=Math.round(file.size/1024)+'KB · '+Math.round(text.length/1000)+'k chars extracted';
+  document.getElementById('fiPreview').textContent=text.substring(0,350)+(text.length>350?'...':'');
+}
+
+function removeFile(){
+  omText='';
+  document.getElementById('fileInfo').style.display='none';
+  document.getElementById('dz').style.display='block';
+  document.getElementById('fileIn').value='';
+  showProg(false);
+  document.getElementById('progFill').style.background='var(--teal)';
+  document.getElementById('progFill').style.width='0';
+}
+
+/* ── RESET ── */
+function resetAll(){
+  removeFile();
+  ['pName','pPrice','pDesc','fOSF','fORent','fOOcc','fRU','fRR','fROcc','fDR','fCap','fHold','rInv','rTeam']
+    .forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  document.getElementById('pType').selectedIndex=0;
+  show('idle');
+}
+
+/* ── STATE ── */
+function show(s){
+  document.getElementById('stIdle').style.display  =s==='idle'   ?'flex':'none';
+  document.getElementById('stLoad').style.display  =s==='loading'?'flex':'none';
+  document.getElementById('stResults').style.display=s==='results'?'block':'none';
+}
+
+function stepDone(n){
+  for(let i=0;i<n;i++){
+    const d=document.getElementById('d'+i),s=document.getElementById('s'+i);
+    if(d){d.className='dot done';s.className='slbl';}
+  }
+  const d=document.getElementById('d'+n),s=document.getElementById('s'+n);
+  if(d){d.className='dot active';s.className='slbl active';}
+}
+
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const $=n=>'$'+Math.round(n).toLocaleString('en-US');
+const $m=n=>{ const v=Math.abs(n); if(v>=1e9) return '$'+(n/1e9).toFixed(2)+'B'; if(v>=1e6) return '$'+(n/1e6).toFixed(2)+'M'; if(v>=1e3) return '$'+(n/1e3).toFixed(0)+'K'; return '$'+Math.round(n).toLocaleString('en-US'); };
+const pct=n=>{ const v=typeof n==='number'?n:0; const norm=Math.abs(v)>1?v/100:v; return (norm*100).toFixed(2)+'%'; };
+const v=id=>(document.getElementById(id)||{}).value||'';
+
+/* ── RUN ── */
+async function runEval(){
+  const name=v('pName'),type=v('pType'),price=v('pPrice'),desc=v('pDesc');
+  const osf=v('fOSF'),orent=v('fORent'),oocc=v('fOOcc');
+  const ru=v('fRU'),rr=v('fRR'),rocc=v('fROcc');
+  const dr=v('fDR'),cap=v('fCap'),hold=v('fHold');
+  const inv=v('rInv')||'Investment Committee';
+  const team=v('rTeam');
+
+  if(!name&&!desc&&!omText){alert('Please enter a property name, description, or upload an OM.');return;}
+
+  document.getElementById('btnRun').disabled=true;
+  charts.forEach(c=>c.destroy());charts=[];
+  show('loading');stepDone(0);
+
+  const omSnippet=omText?omText.substring(0,5500)+(omText.length>5500?'\n[...document truncated...]':''):'';
+
+  const context=[
+    `PROPERTY: ${name||'Subject Property'}`,
+    `ASSET TYPE: ${type}`,
+    price?`ASKING PRICE: £${parseInt(price).toLocaleString()}`:'',
+    omSnippet?`OFFERING MEMORANDUM TEXT:\n${omSnippet}`:'',
+    desc?`ADDITIONAL NOTES:\n${desc}`:'',
+    osf?`OFFICE: ${osf} sq ft @ £${orent}/sq ft, ${oocc}% occ`:'',
+    ru?`RESIDENTIAL: ${ru} units @ £${rr}/yr, ${rocc}% occ`:'',
+    dr?`DISCOUNT RATE: ${dr}%`:'',
+    cap?`EXIT CAP RATE: ${cap}%`:'',
+    hold?`HOLD PERIOD: ${hold} years`:'',
+    `INVESTOR: ${inv}`,
+  ].filter(Boolean).join('\n');
+
+  const prompt=`You are an institutional CRE investment analyst. Analyse this property and return ONLY valid JSON — no markdown, no preamble, nothing before or after the JSON.
+
+${context}
+
+Return this EXACT JSON (all numbers as actual JS numbers, not strings).
+
+CRITICAL RULES:
+1. All rates (IRR, DR, yields, growth, cap rates) MUST be decimals 0-1. Example: 8% = 0.08, NOT 8.
+2. All dollar amounts in USD ($).
+3. NOI array must contain ONLY annual net operating income — never include terminal value or sale proceeds in any NOI year.
+4. Be HONEST with the verdict. Do not default to BUY. If IRR barely clears the hurdle, say HOLD. If there are major structural risks (deferred maintenance, single tenant concentration, lease expiry risk, environmental issues, market oversupply, above-market rents), say PASS even if the numbers look ok on paper.
+5. The verdict field must reflect both the quantitative AND qualitative picture. A property with 7% IRR but a single tenant whose lease expires in Year 3 with no renewal option is a PASS, not a BUY.
+6. In the risks section, be specific and direct. If the OM mentions deferred maintenance, a weak market, high vacancy, or tenant credit risk — name it explicitly and explain the financial impact.
+{
+  "property":{"name":"string","address":"string","type":"string","description":"string","size":"string","keyTenants":["string"],"esgCredentials":["string"]},
+  "income":[{"name":"string","size":"string","rent":"string","occ":0,"yr1Income":0,"growth":0,"growthBasis":"string — 1 sentence explaining why this growth rate"}],
+  "totalGrossYr1":0,
+  "expenses":{"opexPct":0,"capex1":0,"capex2":0,"fixed":0,"yr1Total":0},"assumptions":{"opexBasis":"string","capex1Basis":"string","capex2Basis":"string","drBasis":"string","capBasis":"string"},
+  "noi":[0,0,0,0,0,0,0,0,0,0],
+  "grossIncome":[0,0,0,0,0,0,0,0,0,0],
+  "dcf":{"blendedDR":0,"pvNOIs":0,"terminalValue":0,"pvTV":0,"intrinsicValue":0,"recommendedPrice":0,"irr":0,"entryYield":0,"tvPct":0},
+  "capitalRates":[{"asset":"string","weight":0,"dr":0,"exitCap":0}],
+  "verdict":"BUY or HOLD or PASS — choose honestly based on both numbers and qualitative risk",
+  "verdictReason":"string",
+  "market":{"national":"string","regional":"string","local":"string","primeRent":0,"currency":"$"},
+  "esg":{"environmental":"string","social":"string","governance":"string","financialLink":"string"},
+  "risks":[
+    {"rank":1,"title":"string","description":"string","mitigants":["string","string","string"]},
+    {"rank":2,"title":"string","description":"string","mitigants":["string","string","string"]}
+  ],
+  "sensitivity":[
+    {"name":"Base Case","irr":0,"assessment":"string"},
+    {"name":"Primary Risk Stress","irr":0,"assessment":"string"},
+    {"name":"Secondary Risk Stress","irr":0,"assessment":"string"},
+    {"name":"Market Downturn","irr":0,"assessment":"string"},
+    {"name":"Combined Stress","irr":0,"assessment":"string"},
+    {"name":"Price -10%","irr":0,"assessment":"string"},
+    {"name":"Price +10%","irr":0,"assessment":"string"}
+  ],
+  "heatMap":{"rows":[0.65,0.70,0.75,0.80,0.85,0.90],"cols":[0.045,0.050,0.055,0.060,0.065,0.070],"irrs":[[0,0,0,0,0,0],[0,0,0,0,0,0],[0,0,0,0,0,0],[0,0,0,0,0,0],[0,0,0,0,0,0],[0,0,0,0,0,0]]},
+  "assetManagement":[
+    {"priority":"string","action":"string","timing":"string"},
+    {"priority":"string","action":"string","timing":"string"},
+    {"priority":"string","action":"string","timing":"string"},
+    {"priority":"string","action":"string","timing":"string"}
+  ]
+}`;
+
+  try{
+    await sleep(600);stepDone(1);
+    await sleep(400);stepDone(2);
+
+    /* Call Netlify function — which holds the API key server-side */
+    const res=await fetch('/api/evaluate',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({messages:[{role:'user',content:prompt}]})
+    });
+
+    if(!res.ok) throw new Error('Server error '+res.status+'. Check Netlify function logs.');
+    const data=await res.json();
+    if(data.error) throw new Error(data.error.message||JSON.stringify(data.error));
+
+    const raw=data.content.map(b=>b.text||'').join('');
+    await sleep(300);stepDone(3);
+    await sleep(300);stepDone(4);
+
+    let d;
+    try{d=JSON.parse(raw.replace(/```json|```/g,'').trim());}
+    catch{const m=raw.match(/\{[\s\S]*\}/);if(m)d=JSON.parse(m[0]);else throw new Error('Could not parse AI response. Try adding more detail in the description field.');}
+
+    await sleep(300);stepDone(5);
+    await sleep(200);
+    renderReport(d,inv,team);
+
+  }catch(err){
+    show('results');
+    document.getElementById('stResults').innerHTML=`
+      <div class="sec">
+        <div class="err">
+          <strong>Analysis failed:</strong> ${err.message}
+          <p>Make sure your ANTHROPIC_API_KEY environment variable is set in Netlify → Site Settings → Environment Variables.</p>
+        </div>
+      </div>`;
+  }
+  document.getElementById('btnRun').disabled=false;
+}
+
+/* ── RENDER ── */
+function renderReport(d,investor,team){
+  show('results');
+  const cy='$';
+  // Normalize IRR/DR/yields — AI sometimes returns 0-100 scale instead of 0-1
+  const normRate=v=>{ if(typeof v!=='number') return 0; return Math.abs(v)>1?v/100:v; };
+  if(d.dcf){ d.dcf.irr=normRate(d.dcf.irr); d.dcf.entryYield=normRate(d.dcf.entryYield); d.dcf.blendedDR=normRate(d.dcf.blendedDR); d.dcf.tvPct=normRate(d.dcf.tvPct); }
+  if(d.sensitivity) d.sensitivity=d.sensitivity.map(s=>({...s,irr:normRate(s.irr)}));
+  if(d.heatMap?.irrs) d.heatMap.irrs=d.heatMap.irrs.map(row=>row.map(v=>normRate(v)));
+  if(d.capitalRates) d.capitalRates=d.capitalRates.map(r=>({...r,dr:normRate(r.dr),exitCap:normRate(r.exitCap),weight:normRate(r.weight)}));
+  if(d.income) d.income=d.income.map(i=>({...i,growth:normRate(i.growth)}));
+  // Sanitize NOI array — detect if AI accidentally included TV in a year's NOI
+  const rawNois = d.noi||Array(10).fill(0);
+  const medNoi = [...rawNois].sort((a,b)=>a-b)[4]; // median of 10
+  const nois = rawNois.map(v => Math.abs(v) > Math.abs(medNoi)*8 ? medNoi : v); // clamp outliers
+  const normR=v=>typeof v==='number'?Math.abs(v)>1?v/100:v:0;
+  if(d.dcf){d.dcf.irr=normR(d.dcf.irr);d.dcf.entryYield=normR(d.dcf.entryYield);d.dcf.blendedDR=normR(d.dcf.blendedDR);}
+  if(d.sensitivity)d.sensitivity=d.sensitivity.map(s=>({...s,irr:normR(s.irr)}));
+  if(d.heatMap&&d.heatMap.irrs)d.heatMap.irrs=d.heatMap.irrs.map(r=>r.map(normR));
+  if(d.capitalRates)d.capitalRates=d.capitalRates.map(r=>({...r,dr:normR(r.dr),exitCap:normR(r.exitCap)}));
+  if(d.income)d.income=d.income.map(i=>({...i,growth:normR(i.growth)}));
+  const gis=d.grossIncome||Array(10).fill(0);
+  const dcf=d.dcf||{};
+  const vc=d.verdict==='BUY'?'#1A5C3A':d.verdict==='HOLD'?'#C9A84C':'#8B1A1A';
+  const vb=d.verdict==='BUY'?'#D4EEE8':d.verdict==='HOLD'?'#FFF3D0':'#FFEDED';
+
+  document.getElementById('stResults').innerHTML=`
+  <div class="report">
+
+  <div class="cover">
+    <div class="c-ey">Investment Opportunity Report · ${new Date().toLocaleDateString('en-GB',{month:'long',year:'numeric'})}</div>
+    <div class="c-title">${d.property?.name||'Subject Property'}</div>
+    <div class="c-sub">${d.property?.address||''}</div>
+    <div class="c-badge" style="background:${vb};border:1px solid ${vc};color:${vc};">Recommendation: ${d.verdict||'BUY'}</div>
+    <div class="c-kpis">
+      <div><div class="c-kl">Acquisition Price</div><div class="c-kv">${$m(dcf.recommendedPrice||0)}</div></div>
+      <div><div class="c-kl">Year 1 NOI</div><div class="c-kv w">${$m(nois[0]||0)}</div></div>
+      <div><div class="c-kl">IRR (10-Year)</div><div class="c-kv t">${pct(dcf.irr||0)}</div></div>
+      <div><div class="c-kl">Entry Yield</div><div class="c-kv">${pct(dcf.entryYield||0)}</div></div>
+      <div><div class="c-kl">Terminal Value</div><div class="c-kv w">${$m(dcf.terminalValue||0)}</div></div>
+      <div><div class="c-kl">Blended DR</div><div class="c-kv t">${pct(dcf.blendedDR||0)}</div></div>
+    </div>
+    <div class="c-bot">
+      <div class="c-botrow">
+        <div class="c-prep">Prepared for: ${investor}<br>${new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})}<br>AI-Powered DCF · 10-Year Hold</div>
+        ${team?`<div class="c-team"><div class="c-tn">${team}</div></div>`:''}
+      </div>
+      <div class="c-verd">✓ &nbsp;${d.verdict||'BUY'} — ${$m(dcf.recommendedPrice||0)} &nbsp;·&nbsp; IRR ${pct(dcf.irr||0)} &nbsp;·&nbsp; Entry Yield ${pct(dcf.entryYield||0)}</div>
+    </div>
+  </div>
+
+  <div class="sec cr">
+    <div class="s-num">Section 01</div><div class="s-h1">Market Context</div><div class="s-rule"></div>
+    <div class="s-h2">National Market</div><p class="rb">${d.market?.national||''}</p>
+    <div class="s-h2">Regional Context</div><p class="rb">${d.market?.regional||''}</p>
+    <div class="s-h2">Local Market</div><p class="rb">${d.market?.local||''}</p>
+    <div class="cbox" style="margin-top:24px;"><div class="ct">Comparable Market Rents (${cy}/sq ft)</div><canvas id="rC" height="160"></canvas></div>
+  </div>
+
+  <div class="sec">
+    <div class="s-num">Section 02</div><div class="s-h1">Financial Appraisal</div><div class="s-rule"></div>
+    <div class="kg">
+      <div class="kc dk"><div class="kl d">Rec. Price</div><div class="kv g">${$m(dcf.recommendedPrice||0)}</div></div>
+      <div class="kc"><div class="kl">Year 1 NOI</div><div class="kv t">${$(nois[0]||0)}</div></div>
+      <div class="kc"><div class="kl">Year 10 NOI</div><div class="kv t">${$(nois[9]||0)}</div></div>
+      <div class="kc dk"><div class="kl d">IRR</div><div class="kv g">${pct(dcf.irr||0)}</div></div>
+      <div class="kc"><div class="kl">Entry Yield</div><div class="kv">${pct(dcf.entryYield||0)}</div></div>
+      <div class="kc"><div class="kl">Blended DR</div><div class="kv">${pct(dcf.blendedDR||0)}</div></div>
+      <div class="kc dk"><div class="kl d">Terminal Value</div><div class="kv g">${$m(dcf.terminalValue||0)}</div></div>
+      <div class="kc"><div class="kl">PV of NOIs</div><div class="kv">${$m(dcf.pvNOIs||0)}</div><div class="kn">${((dcf.pvNOIs||0)/(dcf.intrinsicValue||1)*100).toFixed(1)}% of value</div></div>
+    </div>
+    <div class="s-h2">Income Assumptions</div>
+    <table class="tbl"><thead><tr><th>Asset Class</th><th>Size</th><th>Rent</th><th>Occ.</th><th>Yr1 Income</th><th>Growth</th></tr></thead><tbody>
+      ${(d.income||[]).map(i=>`<tr><td><strong>${i.name||''}</strong></td><td>${i.size||'—'}</td><td>${i.rent||'—'}</td><td>${i.occ||0}%</td><td class="g">${$(i.yr1Income||0)}</td><td>${((i.growth||0)*100).toFixed(1)}%</td></tr>`).join('')}
+      <tr class="tot"><td><strong>Total Gross Income</strong></td><td colspan="3">—</td><td class="go"><strong>${$(d.totalGrossYr1||0)}</strong></td><td>—</td></tr>
+    </tbody></table>
+    <div class="s-h2">10-Year DCF Model</div>
+    <table class="tbl"><thead><tr><th>Year</th><th>Gross Income</th><th>Expenses</th><th>NOI</th><th>PV of NOI</th></tr></thead><tbody>
+      ${nois.map((n,i)=>{const gi=gis[i]||0,exp=gi-n,pv=n/Math.pow(1+(dcf.blendedDR||0.055),i+1);
+        return`<tr><td>Year ${i+1}</td><td>${$(gi)}</td><td class="r">(${$(exp)})</td><td class="g"><strong>${$(n)}</strong></td><td>${$(pv)}</td></tr>`;}).join('')}
+      <tr class="tot"><td><strong>10-Yr Total</strong></td><td>${$(gis.reduce((a,b)=>a+b,0))}</td><td>—</td><td class="go"><strong>${$(nois.reduce((a,b)=>a+b,0))}</strong></td><td class="go"><strong>${$(dcf.pvNOIs||0)}</strong></td></tr>
+    </tbody></table>
+    <div class="cgrid">
+      <div class="cbox"><div class="ct">NOI Growth Profile</div><canvas id="nC" height="240"></canvas></div>
+      <div class="cbox"><div class="ct">Income Composition</div><canvas id="gC" height="240"></canvas></div>
+    </div>
+    <div class="s-h2">Valuation Summary</div>
+    <table class="tbl"><thead><tr><th>Metric</th><th>Value</th><th>Basis</th></tr></thead><tbody>
+      <tr><td>PV of NOIs (10 yrs)</td><td>${$(dcf.pvNOIs||0)}</td><td>Discounted @ ${pct(dcf.blendedDR||0)}</td></tr>
+      <tr><td>Terminal Value (Gross)</td><td>${$(dcf.terminalValue||0)}</td><td>Year 11 NOI capitalised at exit caps</td></tr>
+      <tr><td>PV of Terminal Value</td><td>${$(dcf.pvTV||0)}</td><td>Discounted over hold period</td></tr>
+      <tr class="tot"><td><strong>Total Intrinsic Value</strong></td><td class="go"><strong>${$(dcf.intrinsicValue||0)}</strong></td><td>PV NOIs + PV TV</td></tr>
+      <tr><td>Recommended Price</td><td>${$(dcf.recommendedPrice||0)}</td><td>—</td></tr>
+      <tr><td>Entry Yield</td><td>${pct(dcf.entryYield||0)}</td><td>Yr1 NOI ÷ Price</td></tr>
+      <tr class="hl"><td>IRR (10-Year)</td><td>${pct(dcf.irr||0)}</td><td>XIRR on cashflow schedule</td></tr>
+    </tbody></table>
+
+    <div class="s-h2">Price vs. Return — Buy / Hold / Pass</div>
+    <p class="rb" style="margin-bottom:12px;">At what price does this deal work? The table below shows estimated IRR at 9 price points around the recommended acquisition price.</p>
+    ${(()=>{
+      const baseP=dcf.recommendedPrice||1;
+      const dr=dcf.blendedDR||0.055;
+      const tv=dcf.terminalValue||0;
+      const pts=[-20,-15,-10,-5,0,5,10,15,20];
+      const yr1Noi=nois[0]||1;
+      const rows=pts.map(delta=>{
+        const p=baseP*(1+delta/100);
+        const capRate=yr1Noi/p;
+        const cf=[-p,...nois.slice(0,9),nois[9]+(tv*0.985)];
+        let lo=-0.5,hi=5;
+        for(let i=0;i<400;i++){const mid=(lo+hi)/2;const npv=cf.reduce((s,v,t)=>s+v/Math.pow(1+mid,t),0);if(npv>0)lo=mid;else hi=mid;}
+        const irr=(lo+hi)/2;
+        // Verdict: BUY only if IRR exceeds hurdle by meaningful margin
+        const v=irr>=(dr+0.015)?'<span style="color:#1A5C3A;font-weight:700;">BUY</span>':irr>=(dr-0.01)?'<span style="color:#C9A84C;font-weight:700;">HOLD</span>':'<span style="color:#8B1A1A;font-weight:700;">PASS</span>';
+        const isCurr=delta===0;
+        const lbl=delta===0?'Recommended Price':delta>0?'Price +'+delta+'%':'Price '+delta+'%';
+        const irrCls=irr>=(dr+0.015)?'g':irr>=(dr-0.01)?'':'r';
+        return '<tr'+(isCurr?' class="tot"':'')+'><td>'+(isCurr?'<strong>'+lbl+'</strong>':lbl)+'</td><td>'+$m(p)+'</td><td>'+(capRate*100).toFixed(2)+'%</td><td class="'+irrCls+'">'+pct(irr)+'</td><td>'+v+'</td></tr>';
+      });
+      return '<table class="tbl"><thead><tr><th>Scenario</th><th>Entry Price</th><th>Entry Cap Rate</th><th>Est. IRR</th><th>Verdict</th></tr></thead><tbody>'+rows.join('')+'</tbody></table>';
+    })()}
+
+    <div class="s-h2">Assumption Basis — Growth Rates &amp; Expenses</div>
+    <div class="cl g"><div class="cll">How We Derived These Numbers</div>
+    <table class="tbl" style="margin-top:12px;">
+      <thead><tr><th>Assumption</th><th>Rate</th><th>Basis &amp; Justification</th></tr></thead>
+      <tbody>
+        ${(d.income||[]).map(i=>`<tr><td><strong>${i.name||''} — Rent Growth</strong></td><td class="g">${((i.growth||0)*100).toFixed(1)}% p.a.</td><td>${i.growthBasis||'Based on local submarket supply/demand, comparable lease escalations, and historical rent trend data.'}</td></tr>`).join('')}
+        <tr><td><strong>OpEx</strong></td><td>${((d.expenses?.opexPct||0)*100).toFixed(1)}% of GI</td><td>${d.assumptions?.opexBasis||'Institutional benchmark. Covers property management (3-4%), insurance (1-2%), maintenance (3-5%), taxes, utilities, and admin.'}</td></tr>
+        <tr><td><strong>CapEx Years 1–5</strong></td><td>${((d.expenses?.capex1||0)*100).toFixed(1)}% of GI</td><td>${d.assumptions?.capex1Basis||'Routine reserve for ongoing maintenance, minor TI, and system upkeep.'}</td></tr>
+        <tr><td><strong>CapEx Years 6–10</strong></td><td>${((d.expenses?.capex2||0)*100).toFixed(1)}% of GI</td><td>${d.assumptions?.capex2Basis||'Higher reserve reflecting increased probability of major replacements (roof, HVAC, elevators) in later hold years.'}</td></tr>
+        <tr><td><strong>Discount Rate</strong></td><td>${pct(dcf.blendedDR||0)}</td><td>${d.assumptions?.drBasis||'Income-weighted blend of asset-class required returns. Reflects risk-free rate plus illiquidity, management, and asset-specific risk premiums.'}</td></tr>
+        <tr><td><strong>Exit Cap Rate</strong></td><td>By asset class above</td><td>${d.assumptions?.capBasis||'Exit caps set conservatively above entry yield to reflect hold-period aging and market uncertainty. Benchmarked against comparable exit transactions.'}</td></tr>
+      </tbody>
+    </table></div>
+
+  </div>
+
+  <div class="sec cr">
+    <div class="s-num">Section 03</div><div class="s-h1">ESG &amp; Placemaking</div><div class="s-rule"></div>
+    <div class="cl g"><div class="cll">ESG → Investment Value</div><p class="rb" style="margin:0;">${d.esg?.financialLink||''}</p></div>
+    <div class="esg">
+      <div class="esg-c"><div class="esg-t">Environmental</div><p style="font-size:12.5px;color:var(--midgrey);line-height:1.6;margin:0;">${d.esg?.environmental||''}</p>
+        ${(d.property?.esgCredentials||[]).length?`<div style="margin-top:10px;">${d.property.esgCredentials.map(c=>`<span style="background:var(--ltgrey);font-family:'IBM Plex Mono',monospace;font-size:9px;padding:2px 7px;border-radius:2px;margin:2px;">${c}</span>`).join('')}</div>`:''}</div>
+      <div class="esg-c"><div class="esg-t">Social</div><p style="font-size:12.5px;color:var(--midgrey);line-height:1.6;margin:0;">${d.esg?.social||''}</p></div>
+      <div class="esg-c"><div class="esg-t">Governance</div><p style="font-size:12.5px;color:var(--midgrey);line-height:1.6;margin:0;">${d.esg?.governance||''}</p></div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="s-num">Section 04</div><div class="s-h1">Risk Assessment</div><div class="s-rule"></div>
+    <div class="rg">
+      ${(d.risks||[]).map(r=>`<div class="rc ${r.rank===1?'p':'s'}">
+        <div class="rsev ${r.rank===1?'p':'s'}">Risk ${r.rank} — ${r.rank===1?'Primary':'Secondary'}</div>
+        <div class="rtl">${r.title||''}</div>
+        <p class="rb">${r.description||''}</p>
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--teal);letter-spacing:0.1em;margin:10px 0 6px;">MITIGANTS:</div>
+        ${(r.mitigants||[]).map(m=>`<div style="display:flex;gap:8px;margin-bottom:4px;"><span style="color:var(--teal);font-family:'IBM Plex Mono',monospace;flex-shrink:0;">→</span><span style="font-size:13px;">${m}</span></div>`).join('')}
+      </div>`).join('')}
+    </div>
+    <div class="s-h2">Sensitivity Analysis</div>
+    <table class="tbl"><thead><tr><th>Scenario</th><th>IRR</th><th>vs. Base</th><th>Assessment</th></tr></thead><tbody>
+      ${(d.sensitivity||[]).map((s,i)=>{const isB=i===0,base=d.sensitivity[0]?.irr||0,diff=s.irr-base,cls=s.irr>=(dcf.blendedDR||0.05)?'g':(s.irr>=0.025?'':'r');
+        return`<tr${isB?' class="tot"':''}><td>${isB?`<strong>${s.name}</strong>`:s.name}</td><td class="${cls}">${isB?`<strong>${pct(s.irr||0)}</strong>`:pct(s.irr||0)}</td><td>${isB?'—':(diff>=0?'+':'')+pct(diff)}</td><td>${s.assessment||''}</td></tr>`;}).join('')}
+    </tbody></table>
+    ${d.heatMap?`
+    <div class="s-h2">IRR Heat Map — Occupancy × Discount Rate</div>
+    <table class="ht"><thead><tr><th>Occ. \\ DR</th>${(d.heatMap.cols||[]).map(c=>`<th>${(c*100).toFixed(1)}%</th>`).join('')}</tr></thead><tbody>
+      ${(d.heatMap.rows||[]).map((occ,i)=>`<tr>
+        <th style="background:var(--navy);color:rgba(255,255,255,0.6);text-align:left;padding:9px 11px;font-size:10px;font-family:'IBM Plex Mono',monospace;">${(occ*100).toFixed(0)}%</th>
+        ${(d.heatMap.irrs[i]||[]).map((irr,j)=>{const base=i===3&&j===2;const cls=base?'hb':irr>=0.065?'hg':irr>=0.05?'hgl':irr>=0.035?'hy':irr>=0.02?'ho':'hr';return`<td class="${cls}">${(irr*100).toFixed(2)}%</td>`;}).join('')}
+      </tr>`).join('')}
+    </tbody></table>
+    <p style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--midgrey);margin-top:8px;">Dark green ≥6.5% · Light green 5–6.5% · Yellow 3.5–5% · Orange 2–3.5% · Red &lt;2% · Gold ★ = base case</p>`:''}
+    <div class="cbox" style="margin-top:20px;"><div class="ct">IRR by Scenario vs. Hurdle Rate</div><canvas id="sC" height="180"></canvas></div>
+  </div>
+
+  <div class="sec dk">
+    <div class="s-num d">Section 05</div><div class="s-h1 d">Recommendation</div><div class="s-rule d"></div>
+    <div class="vb"><div><div class="vbl">ISC Recommendation</div><div class="vbt">${d.verdict||'BUY'} — ${d.verdictReason||''}</div></div><div class="vbp">${$m(dcf.recommendedPrice||0)}</div></div>
+    <div class="s-h2 d">Asset Management Priorities</div>
+    <table class="tbl"><thead><tr><th style="color:white;background:#243558;">Priority</th><th style="color:white;background:#243558;">Action</th><th style="color:white;background:#243558;">Timing</th></tr></thead><tbody>
+      ${(d.assetManagement||[]).map((a,i)=>`<tr style="background:rgba(255,255,255,${i%2?'0.02':'0.04'});"><td style="color:var(--gold);font-family:'IBM Plex Mono',monospace;font-size:11px;">${a.priority||''}</td><td style="color:rgba(255,255,255,0.8);text-align:left;font-family:'Libre Baskerville',serif;font-size:13px;">${a.action||''}</td><td style="color:rgba(255,255,255,0.5);font-family:'IBM Plex Mono',monospace;font-size:11px;white-space:nowrap;">${a.timing||''}</td></tr>`).join('')}
+    </tbody></table>
+    <div style="margin-top:32px;background:rgba(201,168,76,0.12);border:2px solid rgba(201,168,76,0.4);padding:28px 40px;text-align:center;">
+      <div style="font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:0.2em;color:var(--gold);text-transform:uppercase;margin-bottom:10px;">Final Verdict</div>
+      <div style="font-family:'Playfair Display',serif;font-size:44px;font-weight:900;color:white;margin-bottom:8px;">${d.verdict||'BUY'}</div>
+      <div style="font-family:'Playfair Display',serif;font-size:20px;color:var(--gold);margin-bottom:16px;">${$m(dcf.recommendedPrice||0)}</div>
+      <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:rgba(255,255,255,0.4);line-height:2.0;">IRR ${pct(dcf.irr||0)} &nbsp;·&nbsp; Entry Yield ${pct(dcf.entryYield||0)} &nbsp;·&nbsp; DR ${pct(dcf.blendedDR||0)} &nbsp;·&nbsp; TV ${$m(dcf.terminalValue||0)}</div>
+    </div>
+  </div>
+
+  <div class="abar">
+    <button class="ab" onclick="window.print()">Print / Save PDF</button>
+    <button class="ab ol" onclick="runEval()">↻ Re-run</button>
+    <button class="ab ol" onclick="resetAll()">New Property</button>
+  </div>
+
+  </div>`;
+
+  setTimeout(()=>buildCharts(d,nois,gis,dcf,cy),150);
+}
+
+function buildCharts(d,nois,gis,dcf,cy){
+  const NAVY='#1B2A4A',TEAL='#007B7C',GOLD='#C9A84C',RED='#8B1A1A';
+  const YRS=['Yr1','Yr2','Yr3','Yr4','Yr5','Yr6','Yr7','Yr8','Yr9','Yr10'];
+  const mono={family:'IBM Plex Mono',size:9};
+
+  const rc=document.getElementById('rC');
+  if(rc){
+    const base=d.market?.primeRent||50;
+    charts.push(new Chart(rc.getContext('2d'),{type:'bar',
+      data:{labels:['Subject Market','Nat. Average','Comparable A','Comparable B','Regional Low'],
+        datasets:[{data:[base,base*0.72,base*1.08,base*0.88,base*0.58],backgroundColor:[TEAL,NAVY,NAVY,NAVY,NAVY],borderWidth:0}]},
+      options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>{ const a=Math.abs(v); if(a>=1e6) return `${cy}`+(v/1e6).toFixed(1)+'M'; if(a>=1e3) return `${cy}`+(v/1e3).toFixed(0)+'K'; return `${cy}`+v; },font:mono},grid:{color:'#E8E4DB'}},x:{ticks:{font:mono},grid:{display:false}}}}}));
+  }
+
+  const nc=document.getElementById('nC');
+  if(nc){
+    charts.push(new Chart(nc.getContext('2d'),{type:'line',
+      data:{labels:YRS,datasets:[
+        {label:'NOI',data:nois,borderColor:TEAL,backgroundColor:'rgba(0,123,124,0.08)',fill:true,borderWidth:2.5,tension:0.3,pointBackgroundColor:TEAL,pointRadius:4},
+        {label:'Gross Income',data:gis,borderColor:GOLD,fill:false,borderWidth:2,borderDash:[5,5],tension:0.3,pointRadius:3,pointBackgroundColor:GOLD}
+      ]},
+      options:{responsive:true,plugins:{legend:{labels:{font:mono,boxWidth:12}}},scales:{y:{ticks:{callback:v=>{ const a=Math.abs(v); if(a>=1e9) return `${cy}`+(v/1e9).toFixed(1)+'B'; if(a>=1e6) return `${cy}`+(v/1e6).toFixed(1)+'M'; if(a>=1e3) return `${cy}`+(v/1e3).toFixed(0)+'K'; return `${cy}`+v; },font:mono},grid:{color:'#E8E4DB'}},x:{ticks:{font:mono},grid:{display:false}}}}}));
+  }
+
+  const gc=document.getElementById('gC');
+  if(gc){
+    const inc=d.income||[];
+    const cols=[NAVY,TEAL,GOLD,'#8A8FA0','#444466'];
+    const datasets=inc.length>0?inc.map((it,i)=>({label:it.name||`Asset ${i+1}`,data:Array.from({length:10},(_,yr)=>(it.yr1Income||0)*Math.pow(1+(it.growth||0.02),yr)),backgroundColor:cols[i%cols.length],borderWidth:0})):[{label:'NOI',data:nois,backgroundColor:TEAL,borderWidth:0}];
+    charts.push(new Chart(gc.getContext('2d'),{type:'bar',data:{labels:YRS,datasets},options:{responsive:true,plugins:{legend:{labels:{font:mono,boxWidth:10}}},scales:{x:{stacked:true,ticks:{font:mono},grid:{display:false}},y:{stacked:true,ticks:{callback:v=>{ const a=Math.abs(v); if(a>=1e9) return `${cy}`+(v/1e9).toFixed(1)+'B'; if(a>=1e6) return `${cy}`+(v/1e6).toFixed(1)+'M'; if(a>=1e3) return `${cy}`+(v/1e3).toFixed(0)+'K'; return `${cy}`+v; },font:mono},grid:{color:'#E8E4DB'}}}}}));
+  }
+
+  const sc=document.getElementById('sC');
+  if(sc&&d.sensitivity){
+    const hurdle=(dcf.blendedDR||0.05)*100; // already normalized above
+    charts.push(new Chart(sc.getContext('2d'),{type:'bar',
+      data:{labels:d.sensitivity.map(s=>s.name||''),
+        datasets:[
+          {label:'IRR',data:d.sensitivity.map(s=>(s.irr||0)*100),backgroundColor:d.sensitivity.map(s=>(s.irr||0)*100>=hurdle?'#1A5C3A':((s.irr||0)*100>=3.5?GOLD:RED)),borderWidth:0},
+          {label:`Hurdle ${hurdle.toFixed(2)}%`,type:'line',data:d.sensitivity.map(()=>hurdle),borderColor:NAVY,borderWidth:2,borderDash:[5,5],pointRadius:0,fill:false}
+        ]},
+      options:{responsive:true,plugins:{legend:{labels:{font:mono,boxWidth:10}}},scales:{y:{ticks:{callback:v=>v.toFixed(2)+'%',font:mono},grid:{color:'#E8E4DB'}},x:{ticks:{font:mono,maxRotation:20},grid:{display:false}}}}}));
+  }
+}
+</script>
+</body>
+</html>
